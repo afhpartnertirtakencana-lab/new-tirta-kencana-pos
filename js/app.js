@@ -3327,9 +3327,10 @@
         if (!banks.length) return [];
         let sisa = 0; try { sisa = _sisa(trx); } catch (e) {}
         const L = ['', '💳 *Transfer ke:*'];
-        banks.forEach(b => { L.push('🏦 *' + b.nama + '*'); if (b.norek) L.push('No. Rek: *' + b.norek + '*'); L.push('a.n. *' + (b.penerima || '-') + '*'); });
+        banks.forEach((b, i) => { if (i) L.push(''); L.push('🏦 *' + b.nama + '*'); if (b.norek) L.push('No. Rek: *' + b.norek + '*'); L.push('a.n. *' + (b.penerima || '-') + '*'); });
+        L.push('');
         if (sisa > 0) L.push('Jumlah: *Rp ' + Number(sisa).toLocaleString('id-ID') + '*');
-        L.push('Mohon kirim bukti transfer setelah pembayaran 🙏');
+        L.push('Mohon kirim bukti', 'transfernya ya 🙏');
         return L;
       } catch (e) { return []; }
     }
@@ -10119,10 +10120,13 @@
     function deletePelanggan(idx) { const nama = allCustomers[idx]; Swal.fire(_delOpts('Hapus pelanggan?', '<b>'+esc(allCustomers[idx])+'</b>')).then(r => { if (r.isConfirmed) { allCustomers.splice(idx,1); pelanggan = allCustomers.slice(); saveLocalData(); renderPelangganList(); syncCustomersToSheet(); if (nama) logEditAction('pelanggan', nama, nama, { nama }, null); Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, icon: 'success', title: 'Pelanggan dihapus' }); } }); }
 
     // ========== PENGATURAN ==========
-    function loadPengaturan() { 
+    function loadPengaturan() { setTimeout(function(){ if (window.tkApplyText) tkApplyText(); }, 0);
       document.getElementById('contentArea').innerHTML = `
         <div class="card">
           <div class="card-title"><i class="fas fa-cog"></i> Pengaturan</div>
+          <div class="section-title">🔠 Tampilan Tulisan (perangkat ini)</div>
+          <div class="form-group"><label>Ukuran Tulisan</label><select id="tkSizeSel" onchange="tkSetTextSize(this.value)"><option value="">Normal</option><option value="l">Besar</option><option value="xl">Sangat besar</option></select></div>
+          <div class="form-group"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="tkBoldChk" onchange="tkSetTextBold(this.checked)" style="width:auto"> Tulisan lebih tegas (lebih tebal &amp; kontras tinggi)</label></div>
           <div class="section-title">🏢 Info Toko</div>
           <div class="form-group"><label>Logo</label><div class="img-upload-box" onclick="document.getElementById('logoInput').click()"><input type="file" id="logoInput" accept="image/*" onchange="uploadLogo(event)" style="display:none"><div id="logoPrev"><div class="img-placeholder">🖼️ Klik untuk upload logo</div></div></div></div>
           <div class="form-group"><label>QRIS</label><div class="img-upload-box" onclick="document.getElementById('qrisInput').click()"><input type="file" id="qrisInput" accept="image/*" onchange="uploadQris(event)" style="display:none"><div id="qrisPrev"><div class="img-placeholder">📱 Upload gambar QRIS</div></div></div></div>
@@ -11270,9 +11274,16 @@ if ('serviceWorker' in navigator) {
   (function() {
     var STORE_ADDRESS = 'WTC MANGGA DUA LANTAI UG A/53';
     var STORE_WA = 'WA : 0882-1105-8000';
-    var WA_DASH_RATIO = 1.85; // '-' lebih tipis dari huruf biasa di WA, jadi butuh ±1.85x jumlah karakter biar visualnya sepanjang alamat + 3 huruf (tidak kependekan, tidak kepanjangan)
-    var WA_LINE_WIDTH = Math.round((STORE_ADDRESS.length + 3) * WA_DASH_RATIO) + 5; // garis berakhir 3 huruf setelah "A/53" + 5 titik tambahan
+    // [v111] Garis = selebar baris terpanjang (alamat toko). Dari screenshot WA asli: 38 tanda '-' = selebar baris alamat (muat persis di HP, 40 patah). Dipakai 38 (hasil ukur screenshot HP & web: 38 tanda = lebar alamat = baris terpanjang; 40 patah di HP).
+    // Dulu 64 karakter -> di HP patah jadi 2 baris. Semua baris teks lain dijaga tidak lebih panjang dari alamat.
+    var WA_LINE_WIDTH = 38;
     var WA_DIVIDER = '-'.repeat(WA_LINE_WIDTH);
+    // [v113] Lebar garis menyesuaikan perangkat PENGIRIM: HP = 38 tanda (muat di HP, tidak patah); tablet/web (layar >= 768px) = 59 tanda
+    // (hasil ukur screenshot tablet: baris alamat 528 px = 59 tanda '-' 8,9 px). Dipanggil tiap kali pesan dibuat.
+    function _waRefreshDivider() {
+      WA_LINE_WIDTH = (window.innerWidth >= 768) ? 59 : 38;
+      WA_DIVIDER = '-'.repeat(WA_LINE_WIDTH);
+    }
 
     function _waCenter(text) {
       text = String(text || '');
@@ -11281,47 +11292,57 @@ if ('serviceWorker' in navigator) {
       return ' '.repeat(left) + text;
     }
 
+    // [v111] Satu pembuat teks nota WA dipakai oleh semua tombol WA struk (pilih kontak & langsung ke pelanggan).
+    // Item dipecah 2 baris (nama / qty x harga = subtotal) supaya tidak ada baris yang lebih panjang dari garis.
+    function _buildStrukWaLines(trx, items) {
+      _waRefreshDivider();
+      var storeName = (settings.namaToko || 'Tirta Kencana').toUpperCase();
+      var rp = function(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+      var lines = ['🧾 *STRUK TRANSAKSI*', WA_DIVIDER, storeName, STORE_ADDRESS, STORE_WA, WA_DIVIDER];
+      lines.push('No: *' + trx.id + '*');
+      lines.push('Tgl: ' + fmtDate(trx.tgl));
+      lines.push('Pelanggan: *' + (trx.customer || '-') + '*');
+      if (trx.sales) lines.push('Sales: ' + trx.sales);
+      lines.push('Status: *' + (_payText(trx) || (trx.status === 'cod' ? 'COD' : trx.status === 'transfer' ? 'Transfer' : trx.status === 'qris' ? 'QRIS' : 'Belum Transfer')) + '*');
+      lines.push(WA_DIVIDER);
+      items.forEach(function(it) {
+        var nettPer = it.nettPer !== undefined ? it.nettPer : (it.harga || 0) - (it.discRpPer || 0);
+        var sub = nettPer * (it.qty || 1);
+        lines.push('💧 ' + it.nama);
+        lines.push('   ' + it.qty + ' x ' + rp(it.harga) + (it.discRpPer ? ' (disc -' + rp(it.discRpPer) + ')' : ''));
+        lines.push('   = ' + rp(sub));
+      });
+      lines.push(WA_DIVIDER);
+      lines.push('Gross : ' + rp(trx.gross));
+      if (trx.diskon) lines.push('Diskon: -' + rp(trx.diskon));
+      if (trx.biayaJml && trx.biayaJml > 0) lines.push((trx.biayaKet || 'Biaya Tambahan') + ': +' + rp(trx.biayaJml));
+      lines.push('*TOTAL : ' + rp(trx.nett) + '*');
+      lines.push(WA_DIVIDER);
+      var bk = _waBankLines(trx);
+      if (bk.length) { bk.slice(1).forEach(function(l) { lines.push(l); }); lines.push(WA_DIVIDER); }
+      lines.push('Terima kasih atas', 'pembelian Anda 🙏');
+      return lines;
+    }
+
     if (typeof doStrukWA === 'function') {
       doStrukWA = function() {
         if (!_strKData) return;
-        var trx = _strKData.trx, items = _strKData.items || [];
-        var storeName = (settings.namaToko || 'Tirta Kencana').toUpperCase();
-        var lines = [
-          '🧾 *STRUK TRANSAKSI*',
-          WA_DIVIDER,
-          storeName,
-          STORE_ADDRESS,
-          STORE_WA,
-          WA_DIVIDER
-        ];
-        lines.push('No: *' + trx.id + '*');
-        lines.push('Tgl: ' + fmtDate(trx.tgl));
-        lines.push('Pelanggan: *' + (trx.customer || '-') + '*');
-        if (trx.sales) lines.push('Sales: ' + trx.sales);
-        lines.push('Status: *' + (_payText(trx) || (trx.status === 'cod' ? 'COD' : trx.status === 'transfer' ? 'Transfer' : trx.status === 'qris' ? 'QRIS' : 'Belum Transfer')) + '*');
-        lines.push(WA_DIVIDER);
-        items.forEach(function(it) {
-          var nettPer = it.nettPer !== undefined ? it.nettPer : (it.harga || 0) - (it.discRpPer || 0);
-          var sub = nettPer * (it.qty || 1);
-          lines.push('💧 ' + it.nama + ' (' + it.qty + 'x Rp ' + Number(it.harga).toLocaleString('id-ID') + ')');
-          if (it.discRpPer) lines.push('   Disc: -Rp ' + Number(it.discRpPer).toLocaleString('id-ID'));
-          lines.push('   = Rp ' + Number(sub).toLocaleString('id-ID'));
-        });
-        lines.push(WA_DIVIDER);
-        lines.push('Gross : Rp ' + Number(trx.gross).toLocaleString('id-ID'));
-        if (trx.diskon) lines.push('Diskon: -Rp ' + Number(trx.diskon).toLocaleString('id-ID'));
-        if (trx.biayaJml && trx.biayaJml > 0) lines.push((trx.biayaKet || 'Biaya Tambahan') + ': +Rp ' + Number(trx.biayaJml).toLocaleString('id-ID'));
-        lines.push('*TOTAL : Rp ' + Number(trx.nett).toLocaleString('id-ID') + '*');
-        lines.push(WA_DIVIDER);
-        _waBankLines(trx).forEach(function(l) { lines.push(l); });
-        if (_waBankLines(trx).length) lines.push(WA_DIVIDER);
-        lines.push('Terima kasih atas pembelian Anda 🙏');
+        var lines = _buildStrukWaLines(_strKData.trx, _strKData.items || []);
         window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+      };
+    }
+    if (typeof doStrukWaPelanggan === 'function') {
+      doStrukWaPelanggan = function() {
+        if (!_strKData) return;
+        var trx = _strKData.trx;
+        if (!trx.customer) return Swal.fire('Info', 'Transaksi ini tidak punya nama pelanggan.', 'info');
+        kirimWaKeNomorPelanggan(trx.customer, _buildStrukWaLines(trx, _strKData.items || []).join('\n'));
       };
     }
 
     if (typeof doSetoranWA === 'function') {
       doSetoranWA = function() {
+        _waRefreshDivider();
         if (!_lastSetoranPayload) return;
         var p = _lastSetoranPayload;
         var storeName = (settings.namaToko || 'Tirta Kencana').toUpperCase();
@@ -11353,7 +11374,7 @@ if ('serviceWorker' in navigator) {
         lines.push('Setor      : ' + fmtRp(p.setor));
         lines.push('Selisih    : ' + fmtRp(p.selisih));
         lines.push(WA_DIVIDER);
-        lines.push('Terima kasih atas pembelian Anda 🙏');
+        lines.push('Terima kasih atas', 'pembelian Anda 🙏');
         window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
       };
     }
@@ -11385,4 +11406,32 @@ if ('serviceWorker' in navigator) {
       if (h) el.insertAdjacentHTML('afterbegin', h);
     } catch(e) { console.warn('hero extra:', e); }
   };
+})();
+
+// ========== [v114] TULISAN LEBIH JELAS (ukuran + kontras), per perangkat ==========
+(function () {
+  var SIZES = { '': 1, 'l': 1.15, 'xl': 1.3 };
+  var LABEL = { '': 'Normal', 'l': 'Besar', 'xl': 'Sangat besar' };
+  function get(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  // Bawaan: Besar + Tegas (bisa diubah di Atur atau tombol Aa)
+  function curSize() { var s = get('tirtaTxtSize', 'l'); return SIZES.hasOwnProperty(s) ? s : 'l'; }
+  function curBold() { return get('tirtaTxtBold', '1') === '1'; }
+  window.tkApplyText = function () {
+    var s = curSize();
+    document.documentElement.style.fontSize = (16 * SIZES[s]) + 'px';
+    if (document.body) document.body.classList.toggle('tk-clear', curBold());
+    var b = document.getElementById('btnTxtSize'); if (b) b.title = 'Ukuran tulisan: ' + LABEL[s] + ' (ketuk untuk ganti)';
+    var sel = document.getElementById('tkSizeSel'); if (sel) sel.value = s;
+    var ck = document.getElementById('tkBoldChk'); if (ck) ck.checked = curBold();
+  };
+  window.tkCycleTextSize = function () {
+    var order = ['', 'l', 'xl'], n = order[(order.indexOf(curSize()) + 1) % 3];
+    set('tirtaTxtSize', n); tkApplyText();
+    if (typeof Swal !== 'undefined') Swal.fire({ toast: true, position: 'top', timer: 1100, showConfirmButton: false, icon: 'info', title: 'Tulisan: ' + LABEL[n] });
+  };
+  window.tkSetTextSize = function (v) { set('tirtaTxtSize', v); tkApplyText(); };
+  window.tkSetTextBold = function (on) { set('tirtaTxtBold', on ? '1' : '0'); tkApplyText(); };
+  document.documentElement.style.fontSize = (16 * SIZES[curSize()]) + 'px';
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tkApplyText); else tkApplyText();
 })();
