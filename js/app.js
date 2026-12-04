@@ -1735,7 +1735,7 @@
         return `<div class="bnav-item ${active ? 'active' : ''}" onclick="navigateTo('${it.page}')">${it.viewOnly ? '<i class="fas fa-lock bnav-lock"></i>' : ''}<i class="fas ${it.icon}"></i><span>${esc(it.label)}</span></div>`;
       }).join('') + `<div class="bnav-item ${moreActive ? 'active' : ''}" onclick="toggleBnavMore()"><i class="fas fa-ellipsis-h"></i><span>Lainnya</span></div>`;
       moreGrid.innerHTML = cfg.more.map(it =>
-        `<div class="bnav-more-item" onclick="navigateTo('${it.page}');closeBnavMore()"><i class="fas ${it.icon}"></i><span>${esc(it.label)}</span></div>`
+        `<div class="bnav-more-item"${_tkIcStyle(it.page)} onclick="navigateTo('${it.page}');closeBnavMore()"><i class="fas ${it.icon}"></i><span>${esc(it.label)}</span></div>`
       ).join('');
     }
     function toggleBnavMore() {
@@ -2319,9 +2319,20 @@
         footer: list.length ? `<button type="button" class="dxp-btn" onclick="Swal.close();navigateTo('piutang')"><i class="fas fa-file-invoice-dollar"></i> Buka Halaman Piutang</button>` : '' });
     }
 
+    // [v115] Warna ikon per menu (supaya tidak biru semua)
+    var TK_IC = { dashboard:'#0EA5E9', penjualan:'#22C55E', transaksi:'#818CF8', rekap:'#F59E0B', rekapharian:'#FB923C', piutang:'#F87171',
+      pelanggan:'#22D3EE', produk:'#A78BFA', retur:'#FB7185', setoran:'#34D399', rekapsetoran:'#2DD4BF', stockbarang:'#38BDF8', cekstock:'#A3E635',
+      cekkosongan:'#FBBF24', inputbarang:'#60A5FA', rekapinput:'#818CF8', pesanan:'#F472B6', titipan:'#F59E0B', grafik:'#C084FC', profit:'#4ADE80',
+      laporanbulanan:'#FB923C', analisacust:'#A78BFA', diskonpel:'#FACC15', auditlog:'#94A3B8', googledrive:'#4ADE80', googlesheets:'#34D399',
+      panduan:'#38BDF8', pengaturan:'#94A3B8', pengaturanUser:'#94A3B8' };
+    function _tkIcStyle(page) {
+      var h = TK_IC[page]; if (!h) return '';
+      var r = parseInt(h.slice(1,3),16), g = parseInt(h.slice(3,5),16), b = parseInt(h.slice(5,7),16);
+      return ' style="--ic:' + h + ';--icbg:rgba(' + r + ',' + g + ',' + b + ',0.16);--icbd:rgba(' + r + ',' + g + ',' + b + ',0.38)"';
+    }
     function menuItem(page, label, icon) {
       return `
-        <div class="menu-circle-item" onclick="navigateTo('${page}')">
+        <div class="menu-circle-item"${_tkIcStyle(page)} onclick="navigateTo('${page}')">
           <div class="menu-circle"><i class="fas ${icon}"></i></div>
           <div class="menu-circle-label">${label}</div>
         </div>
@@ -9568,11 +9579,12 @@
       const MQW = window.matchMedia('(min-width:768px)'), MQC = window.matchMedia('(any-pointer:coarse)');
       // Perangkat sentuh/tablet: layar sentuh terdeteksi lewat salah satu dari 3 cara (tablet yang dicolok mouse kadang
       // hanya melapor pointer 'fine', jadi any-pointer saja tidak cukup).
-      const MQ = { get matches() { return MQW.matches && (MQC.matches || (navigator.maxTouchPoints || 0) > 0 || /Android|iPad|Tablet/i.test(navigator.userAgent || '')); } };
+      // [v117] HP Android juga memakai panel ini (popup bawaan Android gelap & tak bisa diwarnai). iPhone tetap bawaan iOS.
+      const MQ = { get matches() { const ua = navigator.userAgent || ''; return /Android/i.test(ua) || (MQW.matches && (MQC.matches || (navigator.maxTouchPoints || 0) > 0 || /iPad|Tablet/i.test(ua))); } };
       const CSS = `
       .tkpick{position:fixed;z-index:2147483000;box-sizing:border-box;background:#fff;color:#0F2A4A;border:1px solid #CFE2F7;border-radius:14px;box-shadow:0 14px 40px rgba(10,60,130,.30);overflow-y:auto;padding:6px;font-family:inherit;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
       body:not(.light-mode) .tkpick{background:#0B4A94;color:#fff;border-color:rgba(255,255,255,.2)}
-      .tkp-it{padding:11px 14px;border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;line-height:1.25;word-break:break-word}
+      .tkp-it{padding:12px 14px;border-radius:10px;font-size:.95rem;font-weight:700;cursor:pointer;line-height:1.25;word-break:break-word}
       .tkp-it:hover,.tkp-it.hi{background:#E6F1FF}
       body:not(.light-mode) .tkp-it:hover,body:not(.light-mode) .tkp-it.hi{background:rgba(255,255,255,.16)}
       .tkp-it.sel{background:#1E63E9;color:#fff}
@@ -9652,7 +9664,7 @@
     (function () {
       if (!window.matchMedia) return;
       const MQW = window.matchMedia('(min-width:768px)'), MQC = window.matchMedia('(any-pointer:coarse)');
-      const ON = () => MQW.matches && (MQC.matches || (navigator.maxTouchPoints || 0) > 0 || /Android|iPad|Tablet/i.test(navigator.userAgent || ''));
+      const ON = () => /Android/i.test(navigator.userAgent || '') || (MQW.matches && (MQC.matches || (navigator.maxTouchPoints || 0) > 0 || /iPad|Tablet/i.test(navigator.userAgent || '')));
       let pop = null, cur = null, hi = -1, silent = false;
       function css() {
         if (document.getElementById('tkpickCss2')) return;
@@ -9661,7 +9673,7 @@
         st.textContent = `
       .tkpick{position:fixed;z-index:2147483000;box-sizing:border-box;background:#fff;color:#0F2A4A;border:1px solid #CFE2F7;border-radius:14px;box-shadow:0 14px 40px rgba(10,60,130,.30);overflow-y:auto;padding:6px;font-family:inherit;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
       body:not(.light-mode) .tkpick{background:#0B4A94;color:#fff;border-color:rgba(255,255,255,.2)}
-      .tkp-it{padding:11px 14px;border-radius:10px;font-size:.9rem;font-weight:700;cursor:pointer;line-height:1.25;word-break:break-word}
+      .tkp-it{padding:12px 14px;border-radius:10px;font-size:.95rem;font-weight:700;cursor:pointer;line-height:1.25;word-break:break-word}
       .tkp-it:hover,.tkp-it.hi{background:#E6F1FF}
       body:not(.light-mode) .tkp-it:hover,body:not(.light-mode) .tkp-it.hi{background:rgba(255,255,255,.16)}
       .tkp-it.sel{background:#1E63E9;color:#fff}
@@ -10127,6 +10139,8 @@
           <div class="section-title">🔠 Tampilan Tulisan (perangkat ini)</div>
           <div class="form-group"><label>Ukuran Tulisan</label><select id="tkSizeSel" onchange="tkSetTextSize(this.value)"><option value="">Normal</option><option value="l">Besar</option><option value="xl">Sangat besar</option></select></div>
           <div class="form-group"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="tkBoldChk" onchange="tkSetTextBold(this.checked)" style="width:auto"> Tulisan lebih tegas (lebih tebal &amp; kontras tinggi)</label></div>
+          <div class="section-title">💬 Aplikasi WhatsApp (perangkat ini)</div>
+          <div class="form-group"><label>Kirim nota / pesan ke pelanggan lewat</label><select id="tkWaSel" onchange="tkSetWaApp(this.value)"><option value="">Otomatis (bawaan HP)</option><option value="wa">WhatsApp biasa</option><option value="w4b">WhatsApp Business</option></select><small style="opacity:.75">Berlaku untuk HP/tablet ini saja. Kalau aplikasi yang dipilih belum terpasang, akan dibuka lewat bawaan.</small></div>
           <div class="section-title">🏢 Info Toko</div>
           <div class="form-group"><label>Logo</label><div class="img-upload-box" onclick="document.getElementById('logoInput').click()"><input type="file" id="logoInput" accept="image/*" onchange="uploadLogo(event)" style="display:none"><div id="logoPrev"><div class="img-placeholder">🖼️ Klik untuk upload logo</div></div></div></div>
           <div class="form-group"><label>QRIS</label><div class="img-upload-box" onclick="document.getElementById('qrisInput').click()"><input type="file" id="qrisInput" accept="image/*" onchange="uploadQris(event)" style="display:none"><div id="qrisPrev"><div class="img-placeholder">📱 Upload gambar QRIS</div></div></div></div>
@@ -11434,4 +11448,35 @@ if ('serviceWorker' in navigator) {
   window.tkSetTextBold = function (on) { set('tirtaTxtBold', on ? '1' : '0'); tkApplyText(); };
   document.documentElement.style.fontSize = (16 * SIZES[curSize()]) + 'px';
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tkApplyText); else tkApplyText();
+})();
+
+// [v118] Pilihan aplikasi WhatsApp (biasa / Business) per perangkat
+(function () {
+  function get() { try { return localStorage.getItem('tirtaWaApp') || ''; } catch (e) { return ''; } }
+  window.tkSetWaApp = function (v) {
+    try { localStorage.setItem('tirtaWaApp', v); } catch (e) {}
+    if (typeof Swal !== 'undefined') Swal.fire({ toast: true, position: 'top', timer: 1400, showConfirmButton: false, icon: 'success', title: v === 'w4b' ? 'Pakai WhatsApp Business' : v === 'wa' ? 'Pakai WhatsApp biasa' : 'Pakai bawaan HP' });
+  };
+  var _ap = window.tkApplyText;
+  window.tkApplyText = function () { if (_ap) _ap.apply(this, arguments); var e = document.getElementById('tkWaSel'); if (e) e.value = get(); };
+  var _open = window.open.bind(window);
+  window.open = function (url, t, f) {
+    try {
+      var m = typeof url === 'string' && url.match(/^https:\/\/wa\.me\/(\d*)\?text=(.*)$/);
+      var app = get();
+      if (m && app && m[1] !== '6288211058000') {
+        var ua = navigator.userAgent || '';
+        if (/Android/i.test(ua)) {
+          var pkg = app === 'w4b' ? 'com.whatsapp.w4b' : 'com.whatsapp';
+          window.location.href = 'intent://send?' + (m[1] ? 'phone=' + m[1] + '&' : '') + 'text=' + m[2] + '#Intent;scheme=whatsapp;package=' + pkg + ';S.browser_fallback_url=' + encodeURIComponent(url) + ';end';
+          return null;
+        }
+        if (/iPhone|iPad|iPod/i.test(ua) && app === 'w4b') {
+          window.location.href = 'whatsapp-business://send?' + (m[1] ? 'phone=' + m[1] + '&' : '') + 'text=' + m[2];
+          return null;
+        }
+      }
+    } catch (e) {}
+    return _open(url, t, f);
+  };
 })();
