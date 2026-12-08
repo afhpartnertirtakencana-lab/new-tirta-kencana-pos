@@ -7950,7 +7950,7 @@
       const salesNames = Object.keys(bySales).sort();
       const rekapSalesHtml = salesNames.length === 0
         ? `<div class="text-sm" style="color:var(--text3);padding:20px;text-align:center">Belum ada pesanan hari ini</div>`
-        : `<div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">${salesNames.map(sname => {
+        : `<div class="pes-cards" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">${salesNames.map(sname => {
             const customers = bySales[sname];
             const custNames = Object.keys(customers);
             return `<div style="min-width:220px;flex:1;border:1px solid var(--border);border-radius:10px;overflow:hidden">
@@ -8363,7 +8363,7 @@
       const arrow = t => t > 0.15 ? '<span style="color:#16A34A" title="Penjualan naik">▲</span>' : (t < -0.15 ? '<span style="color:#DC2626" title="Penjualan turun">▼</span>' : '<span style="color:var(--text3)">▬</span>');
       el.innerHTML = `<div class="card">${head}
         <div class="text-sm" style="color:var(--text3);margin-bottom:8px">Perkiraan penjualan ${p.cover} hari ke depan memakai pola hari dalam seminggu (56 hari terakhir) dan rata-rata ${p.activeDays} hari aktif terakhir, dikurangi stok sekarang.${p.peak && p.peak.length ? ' Hari paling ramai: <b>' + p.peak.join(', ') + '</b>.' : ''}${p.tutup && p.tutup.length ? ' Biasanya libur: <b>' + p.tutup.join(', ') + '</b>.' : ''}</div>
-        ${need.length ? `<div class="table-wrap"><table><thead><tr><th>Barang</th><th style="text-align:right">Butuh</th><th style="text-align:right">Stok</th><th style="text-align:right">Cukup</th><th style="text-align:right">Saran</th></tr></thead><tbody>${need.slice(0,15).map(r => `<tr><td style="font-weight:700">${esc(r.nama)} ${arrow(r.trend)}<div style="font-size:.62rem;font-weight:600;opacity:.7">rata-rata ${r.avg.toFixed(1)}/hari</div></td><td style="text-align:right;font-family:var(--mono)">${Math.ceil(r.butuh)}</td><td style="text-align:right;font-family:var(--mono)">${r.stok}</td><td style="text-align:right;font-family:var(--mono);color:${r.cukup!==null&&r.cukup<2?'#DC2626':'inherit'}">${r.cukup===null?'-':r.cukup.toFixed(1)+' hr'}</td><td style="text-align:right;font-family:var(--mono);font-weight:900;color:#0067B8">${r.saran}</td></tr>`).join('')}</tbody></table></div>
+        ${need.length ? `<div class="table-wrap"><table class="pes-sr"><thead><tr><th>Barang</th><th style="text-align:right">Butuh</th><th style="text-align:right">Stok</th><th style="text-align:right">Cukup</th><th style="text-align:right">Saran</th></tr></thead><tbody>${need.slice(0,15).map(r => `<tr><td style="font-weight:700">${esc(r.nama)} ${arrow(r.trend)}<div style="font-size:.62rem;font-weight:600;opacity:.7">rata-rata ${r.avg.toFixed(1)}/hari</div></td><td style="text-align:right;font-family:var(--mono)">${Math.ceil(r.butuh)}</td><td style="text-align:right;font-family:var(--mono)">${r.stok}</td><td style="text-align:right;font-family:var(--mono);color:${r.cukup!==null&&r.cukup<2?'#DC2626':'inherit'}">${r.cukup===null?'-':r.cukup.toFixed(1)+' hr'}</td><td style="text-align:right;font-family:var(--mono);font-weight:900;color:#0067B8">${r.saran}</td></tr>`).join('')}</tbody></table></div>
         <button class="btn btn-primary btn-block" style="margin-top:10px" onclick="terapkanSaranOrder()"><i class="fas fa-wand-magic-sparkles"></i> Isi ke kolom Order (${need.length} barang)</button>` : '<div class="text-sm" style="color:#16A34A;font-weight:700">✅ Stok semua barang cukup untuk ' + p.cover + ' hari ke depan.</div>'}</div>`;
     }
     function terapkanSaranOrder() {
@@ -8419,12 +8419,11 @@
       const titipanCell = r => `<td style="text-align:center;font-family:var(--mono);font-weight:700;color:#D97706" title="Otomatis dari menu Titipan">${r.titipanVal !== '' && r.titipanVal !== 0 ? r.titipanVal : '-'}</td>`;
       const orderCell = r => readOnly
         ? `<td style="text-align:center;font-family:var(--mono);font-weight:700">${r.orderVal !== '' ? r.orderVal : '-'}</td>`
-        : `<td style="text-align:center"><input type="number" class="pesanan-order-input" value="${r.orderVal}" placeholder="-" style="width:70px;text-align:center;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-family:var(--mono);font-size:12px" oninput="pesananOrderInput('${esc(r.sku)}',this.value)"></td>`;
-      wrap.innerHTML = `<table>
-        <thead><tr><th>KODE</th><th>NAMA BARANG</th><th style="text-align:center">STOCK</th><th style="text-align:center">PESANAN</th><th style="text-align:center">TITIPAN</th><th style="text-align:center">ORDER</th>${readOnly ? '' : '<th></th>'}</tr></thead>
+        : `<td style="text-align:center"><input type="number" class="pesanan-order-input" value="${r.orderVal}" placeholder="-" style="text-align:center;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-family:var(--mono)" oninput="pesananOrderInput('${esc(r.sku)}',this.value)"></td>`;
+      wrap.innerHTML = `<table class="pes-ord">
+        <thead><tr><th>NAMA BARANG</th><th style="text-align:center">STOCK</th><th style="text-align:center">PESAN</th><th style="text-align:center">TITIP</th><th style="text-align:center">ORDER</th>${readOnly ? '' : '<th></th>'}</tr></thead>
         <tbody id="pesananOrderTbody">${rows.map(r => `<tr data-sku="${esc(r.sku)}">
-          <td style="font-family:var(--mono);font-size:11px">${esc(r.sku)}</td>
-          <td>${esc(r.nama)}</td>
+          <td class="pes-nm"><div class="pes-n">${esc(r.nama)}</div><div class="pes-k">${esc(r.sku)}</div></td>
           <td style="text-align:center;font-weight:700;font-family:var(--mono)">${r.stock}</td>
           <td style="text-align:center;font-weight:700;font-family:var(--mono);color:var(--biru)">${r.pesananQty || '-'}</td>
           ${titipanCell(r)}
@@ -8506,7 +8505,7 @@
           <div style="padding:8px 10px">${cn.map(c => `<div style="margin-bottom:8px"><div style="font-weight:700;font-size:0.75rem;color:var(--biru);margin-bottom:2px">${esc(c)}</div>${cu[c].map(it => { tq += Number(it.qty) || 0; return `<div class="flex-between" style="font-size:0.72rem;padding-left:8px"><span>${esc(it.nama||it.sku)}</span><span style="font-family:var(--mono);font-weight:700">${it.qty}</span></div>`; }).join('')}</div>`).join('')}</div></div>`;
       }).join('');
       body.innerHTML = `<div class="pesrw-sum"><b>${esc(fmtDate(tgl))}</b><span>${entries.length} item · ${tc} customer · ${tq} qty</span></div>
-        <div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">${cards}</div>
+        <div class="pes-cards" style="display:flex;gap:12px;overflow-x:auto;padding-bottom:6px">${cards}</div>
         <div class="pesrw-act"><button class="btn btn-primary" onclick="pesRiwayatCetak()"><i class="fas fa-receipt"></i> Cetak Rekap</button><button class="btn btn-outline" onclick="pesRiwayatWA()"><i class="fab fa-whatsapp"></i> WhatsApp</button></div>
         <div class="pesrw-ord"><div class="pesrw-ordt"><i class="fas fa-truck-loading"></i> Rencana Order · ${esc(fmtDate(tgl))}</div><div id="pesRwOrder"><p class="text-center text-sm" style="padding:12px"><i class="fas fa-spinner fa-spin"></i> Memuat stock…</p></div></div>`;
       // ---- Rencana Order tanggal itu: STOCK (hari itu) | PESANAN | ORDER (yang tersimpan) ----
@@ -8518,7 +8517,7 @@
       window._pesRw.orderRows = orows.filter(r => r.order > 0).map(r => ({ nama: r.nama, order: r.order }));
       const ow = document.getElementById('pesRwOrder'); if (!ow) return;
       ow.innerHTML = !orows.length ? '<div class="text-sm" style="color:var(--text3);padding:12px;text-align:center">Tidak ada data rencana order.</div>' :
-        `<div class="table-wrap"><table><thead><tr><th>KODE</th><th>NAMA BARANG</th><th style="text-align:center">STOCK</th><th style="text-align:center">PESANAN</th><th style="text-align:center">ORDER</th></tr></thead><tbody>${orows.map(r => `<tr><td style="font-family:var(--mono);font-size:11px">${esc(r.sku)}</td><td>${esc(r.nama)}</td><td style="text-align:center;font-weight:700;font-family:var(--mono)">${r.stock}</td><td style="text-align:center;font-weight:700;font-family:var(--mono);color:var(--biru)">${r.pesanan || '-'}</td><td style="text-align:center;font-weight:800;font-family:var(--mono)">${r.order || '-'}</td></tr>`).join('')}</tbody></table></div>
+        `<div class="table-wrap"><table class="pes-ord pes-rw"><thead><tr><th>NAMA BARANG</th><th style="text-align:center">STOCK</th><th style="text-align:center">PESAN</th><th style="text-align:center">ORDER</th></tr></thead><tbody>${orows.map(r => `<tr><td class="pes-nm"><div class="pes-n">${esc(r.nama)}</div><div class="pes-k">${esc(r.sku)}</div></td><td style="text-align:center;font-weight:700;font-family:var(--mono)">${r.stock}</td><td style="text-align:center;font-weight:700;font-family:var(--mono);color:var(--biru)">${r.pesanan || '-'}</td><td style="text-align:center;font-weight:800;font-family:var(--mono)">${r.order || '-'}</td></tr>`).join('')}</tbody></table></div>
         <div class="pesrw-act"><button class="btn btn-primary" onclick="pesRiwayatCetakOrder()"><i class="fas fa-receipt"></i> Cetak Order</button><button class="btn btn-outline" onclick="pesRiwayatWAOrder()"><i class="fab fa-whatsapp"></i> WhatsApp</button></div>`;
     }
     function pesRiwayatCetakOrder() { const r = window._pesRw; if (!r) return; if (!r.orderRows.length) return Swal.fire({ icon:'info', title:'Tidak ada order', text:'Tanggal ini belum ada barang yang diisi kolom ORDER.' }); _lastPesananPayload = { date: r.date, rows: r.orderRows }; showPesananStrukModal(_lastPesananPayload); }
@@ -8671,7 +8670,7 @@
     let _lastPesananPayload = null;
     function cetakPesananOrder() {
       const rows = Array.from(document.querySelectorAll('#pesananOrderTbody tr')).map(tr => {
-        const nama = tr.children[1].textContent;
+        const nama = (tr.querySelector('.pes-n') || tr.children[0]).textContent;
         const inp = tr.querySelector('.pesanan-order-input');
         const order = inp && inp.value !== '' ? inp.value : null;
         return { nama, order };
