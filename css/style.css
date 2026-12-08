@@ -2761,3 +2761,55 @@ body.light-mode .ri-del{color:#DC2626}
 .ib-top select{flex:1 1 0!important;min-width:0!important;max-width:calc(100% - 48px)}
 .ib-top{width:100%;box-sizing:border-box}
 .ib-tr.big{align-items:center}
+
+/* [v123] Rencana Order (menu Pesanan): muat satu layar, tanpa geser kiri-kanan */
+#pesananOrderTableWrap.table-wrap{overflow-x:visible!important}
+#pesananOrderTableWrap table.pes-ord{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse}
+#pesananOrderTableWrap .pes-ord th,#pesananOrderTableWrap .pes-ord td{padding:8px 3px!important;white-space:normal!important;vertical-align:middle}
+#pesananOrderTableWrap .pes-ord th{font-size:.62rem!important;letter-spacing:.2px}
+#pesananOrderTableWrap .pes-ord th:nth-child(1){width:auto;text-align:left}
+#pesananOrderTableWrap .pes-ord th:nth-child(2),#pesananOrderTableWrap .pes-ord th:nth-child(3),#pesananOrderTableWrap .pes-ord th:nth-child(4){width:11.5%}
+#pesananOrderTableWrap .pes-ord th:nth-child(5){width:19%}
+#pesananOrderTableWrap .pes-ord th:nth-child(6){width:30px}
+#pesananOrderTableWrap .pes-nm{padding-left:6px!important}
+#pesananOrderTableWrap .pes-n{font-weight:700;font-size:.82rem;line-height:1.25;word-break:break-word}
+#pesananOrderTableWrap .pes-k{font-family:var(--mono);font-size:.62rem;color:var(--text3);margin-top:2px}
+#pesananOrderTableWrap .pes-ord td{font-size:.85rem}
+#pesananOrderTableWrap .pes-ord .pesanan-order-input{width:100%!important;max-width:64px;box-sizing:border-box;padding:7px 2px!important;font-size:.95rem!important;font-weight:800}
+#pesananOrderTableWrap .pes-ord .btn{padding:4px 6px}
+
+/* [v124] Halaman Pesanan di HP: tidak ada yang perlu digeser (Saran Order, Riwayat Rencana Order, kartu per sales) */
+#pesananOrderTableWrap .pes-ord th:nth-child(2),#pesananOrderTableWrap .pes-ord th:nth-child(3),#pesananOrderTableWrap .pes-ord th:nth-child(4){width:13.5%!important}
+#pesananOrderTableWrap .pes-ord th{padding-left:1px!important;padding-right:1px!important;font-size:.58rem!important;letter-spacing:0!important;text-align:center}
+#pesananOrderTableWrap .pes-ord th:nth-child(1){text-align:left}
+#pesananPrediksiCard,#pesRiwayatBody,#pesananOrderCard{min-width:0}
+#pesananPrediksiCard .card,#pesananOrderCard{overflow:hidden;word-break:break-word}
+#pesananPrediksiCard .table-wrap,#pesRwOrder .table-wrap{overflow-x:visible!important}
+#pesananPrediksiCard table.pes-sr{width:100%!important;min-width:0!important;table-layout:fixed}
+#pesananPrediksiCard .pes-sr th,#pesananPrediksiCard .pes-sr td{padding:7px 3px!important;white-space:normal!important;font-size:.8rem!important}
+#pesananPrediksiCard .pes-sr th{font-size:.58rem!important;letter-spacing:0!important}
+#pesananPrediksiCard .pes-sr th:nth-child(1){width:auto}
+#pesananPrediksiCard .pes-sr th:nth-child(2),#pesananPrediksiCard .pes-sr th:nth-child(3){width:13%}
+#pesananPrediksiCard .pes-sr th:nth-child(4){width:16%}
+#pesananPrediksiCard .pes-sr th:nth-child(5){width:14%}
+#pesRwOrder table.pes-ord{width:100%!important;min-width:0!important;table-layout:fixed;border-collapse:collapse}
+#pesRwOrder .pes-ord th,#pesRwOrder .pes-ord td{padding:8px 3px!important;white-space:normal!important;vertical-align:middle}
+#pesRwOrder .pes-ord th{font-size:.62rem!important;text-align:center}
+#pesRwOrder .pes-ord th:nth-child(1){text-align:left;width:auto}
+#pesRwOrder .pes-ord th:nth-child(n+2){width:17%}
+#pesRwOrder .pes-nm{padding-left:6px!important}
+#pesRwOrder .pes-n{font-weight:700;font-size:.82rem;line-height:1.25;word-break:break-word}
+#pesRwOrder .pes-k{font-family:var(--mono);font-size:.62rem;color:var(--text3);margin-top:2px}
+@media (max-width:760px){
+  .pes-cards{flex-direction:column!important;overflow-x:visible!important}
+  .pes-cards>*{min-width:0!important;width:100%!important;max-width:100%!important;flex:0 0 auto!important;box-sizing:border-box}
+}
+.pes-cards{flex-wrap:wrap!important;overflow-x:visible!important}
+.pes-cards>*{flex:1 1 220px;min-width:0}
+#pesananPrediksiCard .pes-sr th,#pesananPrediksiCard .pes-sr td:not(:first-child){white-space:nowrap!important}
+#pesananPrediksiCard .pes-sr th{font-size:.55rem!important;padding-left:1px!important;padding-right:1px!important}
+#pesananPrediksiCard .pes-sr td:not(:first-child){font-size:.78rem!important}
+#pesananPrediksiCard .pes-sr th:nth-child(2){width:16%}
+#pesananPrediksiCard .pes-sr th:nth-child(3){width:12.5%}
+#pesananPrediksiCard .pes-sr th:nth-child(4){width:18%}
+#pesananPrediksiCard .pes-sr th:nth-child(5){width:15.5%}
