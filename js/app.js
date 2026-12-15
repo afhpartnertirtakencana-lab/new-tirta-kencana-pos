@@ -206,7 +206,18 @@
         for (const [fn, a] of jobs) { try { await gasCall(fn, a, 0); } catch (e) {} await new Promise(r => setTimeout(r, 150)); }
       } finally { _warmBusy = false; }
     }
+    // [v131] Kalau server menolak karena sedang sibuk (kunci tulis dipakai proses lain, mis. tutup buku),
+    // perintah BELUM dijalankan sama sekali -> aman diulang otomatis beberapa kali tanpa memunculkan error.
     async function _gasCallRaw(fn, args = [], retry = 1) {
+      for (let i = 0; ; i++) {
+        try { return await _gasCallRaw0(fn, args, retry); }
+        catch (e) {
+          if (i < 4 && /sedang memproses transaksi lain|Server sibuk/i.test(String((e && e.message) || ''))) { await new Promise(r => setTimeout(r, 2500 + i * 1500)); continue; }
+          throw e;
+        }
+      }
+    }
+    async function _gasCallRaw0(fn, args = [], retry = 1) {
       if (_GAS_LONG[fn]) return await _gasCallPost(fn, args, _GAS_LONG[fn]);
       try {
         return await _gasCallPost(fn, args);
