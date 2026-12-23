@@ -1086,8 +1086,12 @@
     // Master Stock, bukan produk), sehingga perubahan/hapus produk di menu Produk tidak pernah
     // benar-benar terkirim ke Sheets — hanya tersimpan di localStorage browser.
     // [NEW] Lewat antrian sync juga sekarang.
+    let _prodStamp = 0, _custStamp = 0;
     function syncProductsToSheet() {
-      enqueueSync('saveProducts', [products], 'Daftar Produk');
+      _prodStamp++;
+      // hanya snapshot terbaru yang perlu dikirim (salinan, bukan referensi)
+      _syncQueue = _syncQueue.filter(q => q.fn !== 'saveProducts');
+      enqueueSync('saveProducts', [JSON.parse(JSON.stringify(products))], 'Daftar Produk');
     }
     
     // [FIX] Sinkronisasi data pelanggan ke Google Sheets via GAS (fn 'saveCustomers'), mengikuti pola
@@ -1108,6 +1112,7 @@
     // fungsi ini, tidak menunggu debounce) - yang ditunda hanya panggilan jaringannya.
     let _pelangganSyncTimer = null;
     function syncCustomersToSheet() {
+      _custStamp++;
       if (_pelangganSyncTimer) clearTimeout(_pelangganSyncTimer);
       _pelangganSyncTimer = setTimeout(() => {
         _pelangganSyncTimer = null;
@@ -1335,6 +1340,7 @@
       const el = document.getElementById('syncStatus');
       if (el) el.textContent = '🔄 Sync...';
       _syncCountdown = 30;
+      const _stampAtStart = _prodStamp, _stampAtStartC = _custStamp;
       const _oldTrxIds = new Set(allTrxList.map(t => t.id));
       const _oldStockGroupIds = new Set(stockInHistory.map(e => e.groupId));
       try {
@@ -1350,8 +1356,11 @@
         returSync(); // [v16] retur barang
         try { setTimeout(warmCache, 1500); } catch(e) {}
         try { diskonPelSync(); } catch(e) {} // [v21] diskon pelanggan
-        if (Array.isArray(prod)) products = prod;
-        if (Array.isArray(cust)) { allCustomers = cust; pelanggan = cust.slice(); }
+        // [v150] Jangan timpa produk/pelanggan lokal kalau perubahannya masih menunggu terkirim ke Sheets
+        // (atau baru diubah saat sync ini berjalan) - dulu hasil edit/tambah produk "hilang" tertimpa data lama server.
+        const _pendQ = fn => (_syncQueue || []).some(q => q.fn === fn);
+        if (Array.isArray(prod) && !_pendQ('saveProducts') && _prodStamp === _stampAtStart) products = prod;
+        if (Array.isArray(cust) && !_pendQ('saveCustomers') && !_pelangganSyncTimer && _custStamp === _stampAtStartC) { allCustomers = cust; pelanggan = cust.slice(); }
         if (Array.isArray(trx)) {
           try { const _d = _trxDays(), _co = localDateStr(new Date(Date.now() - _d * 86400000)); window._tkTrxLimited = _d > 0 && !trx.some(t => t.tgl && String(t.tgl).substring(0,10) < _co && !/belum/i.test(t.status || '')); } catch(e) { window._tkTrxLimited = false; }
           const localMap = new Map(allTrxList.map(t => [t.id, t]));
@@ -7415,12 +7424,24 @@
       let filtered = _stockBarangAll.filter(d => (d.date||'').substring(0,10) === dateStr);
       await ensureTrxItemsForDates([dateStr]);
       const keluarMap = buildKeluarMapFromTrx([dateStr]);
+      // [v150] Produk yang BELUM punya baris Stock Barang di tanggal ini (produk baru / hari baru)
+      // dulu dianggap stok 0 walau ada barang masuk & terjual. Sekarang dihitung: stok awal =
+      // stok akhir baris terakhir sebelum tanggal ini (kalau ada), kalau tidak ada = stok awal produk.
+      const _have = new Set(filtered.map(d => d.sku));
+      const _extra = [];
+      (products || []).forEach(pr => {
+        if (!pr || !pr.sku || _have.has(pr.sku)) return;
+        let prev = null;
+        _stockBarangAll.forEach(d => { const dd = (d.date||'').substring(0,10); if (d.sku === pr.sku && dd < dateStr && (!prev || dd > prev.date.substring(0,10))) prev = d; });
+        _extra.push({ sku: pr.sku, nama: pr.nama, masuk: 0, stokAwal: prev ? (Number(prev.stokAkhir)||0) : (Number(pr.stokAwal)||0) });
+      });
+      filtered = filtered.concat(_extra);
       return filtered.map(d => {
         const recordsForDate = stockInHistory.filter(s => (s.date||s.tgl||'').substring(0,10) === dateStr && s.sku === d.sku);
         const localMasuk = recordsForDate.filter(s => (s.status||'').toLowerCase() === 'kiriman').reduce((sum, s) => sum + (s.qty||0), 0);
         const masuk = recordsForDate.length > 0 ? localMasuk : (d.masuk||0);
         const keluar = keluarMap.get(dateStr + '|' + d.sku) || 0;
-        return { sku: d.sku, nama: d.nama, stokAkhir: (d.stokAwal||0) + masuk - keluar };
+        return { sku: d.sku, nama: d.nama, stokAwal: (d.stokAwal||0), masuk: masuk, keluar: keluar, stokAkhir: (d.stokAwal||0) + masuk - keluar };
       });
     }
 
@@ -7619,7 +7640,8 @@
       const fisik = hasVal ? Number(inp.value) : null;
       const selisih = hasVal ? fisik - stokSistem : null;
       const prod = products.find(x => x.sku === sku);
-      const sRow = (_stockBarangAll || []).find(d => (d.date||'').substring(0,10) === today && d.sku === sku);
+      let sRow = (_stockBarangAll || []).find(d => (d.date||'').substring(0,10) === today && d.sku === sku);
+      if (!sRow) { try { const _cr = (await getCorrectedStockBarangForDate(today)).find(d => d.sku === sku); if (_cr) sRow = { nama:_cr.nama, stokAwal:_cr.stokAwal, masuk:_cr.masuk }; } catch(e) {} }
       const nama = (sRow && sRow.nama) || (prod && prod.nama) || sku;
       const awal = sRow ? (sRow.stokAwal || 0) : 0;
       const rec = stockInHistory.filter(x => (x.date||x.tgl||'').substring(0,10) === today && x.sku === sku);
@@ -12008,10 +12030,13 @@ async function tkDiagSpeed() {
   // ---------- 1. Tombol kembali ke atas ----------
   var topBtn = null, lastScroller = null, scTm = null;
   function scrollPos() { var ca = $('contentArea'); return Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, ca ? ca.scrollTop : 0, lastScroller ? lastScroller.scrollTop : 0); }
+  var hideTm = null;
   function updTop() {
     scTm = null; if (!topBtn) return;
     var show = scrollPos() > 600 && loggedIn() && !overlayOpen();
     topBtn.classList.toggle('show', show);
+    clearTimeout(hideTm);
+    if (show) hideTm = setTimeout(function () { topBtn.classList.remove('show'); }, 2500);   // hilang sendiri kalau tidak menggulir, supaya tidak menutupi tombol lain
   }
   function mkTop() {
     topBtn = document.createElement('button'); topBtn.id = 'tkTopBtn'; topBtn.type = 'button';
@@ -12024,9 +12049,9 @@ async function tkDiagSpeed() {
     document.body.appendChild(topBtn);
     document.addEventListener('scroll', function (e) {
       var t = e.target; if (t && t.nodeType === 1 && t.scrollTop > 100) lastScroller = t;
-      if (!scTm) scTm = setTimeout(updTop, 120);
+      if (!scTm) scTm = setTimeout(updTop, 100);
     }, true);
-    setInterval(function () { if (topBtn.classList.contains('show') && (overlayOpen() || !loggedIn())) updTop(); }, 800);
+    setInterval(function () { if (topBtn.classList.contains('show') && (overlayOpen() || !loggedIn())) topBtn.classList.remove('show'); }, 500);
   }
 
   // ---------- 2. Draf otomatis ----------
@@ -12162,7 +12187,7 @@ async function tkDiagSpeed() {
   function mkBar() {
     bar = document.createElement('div'); bar.id = 'tkNetBar';
     bar.innerHTML = '<span id="tkNetTxt"></span><button type="button" id="tkNetBtn">Kirim sekarang</button>';
-    document.body.appendChild(bar);
+    var host = $('mainApp'); if (host) host.insertBefore(bar, host.firstChild); else document.body.appendChild(bar);   // di dalam alur halaman (bukan melayang) -> tidak menimpa apa pun
     bar.querySelector('button').addEventListener('click', function () {
       try { _syncQueue.forEach(function (q) { q.attempts = 0; }); _saveSyncQueueState(); processSyncQueue(); } catch (e) {}
     });
@@ -12172,10 +12197,10 @@ async function tkDiagSpeed() {
     if (!bar) return;
     var n = 0; try { n = _syncQueue.length; } catch (e) {}
     var off = navigator.onLine === false;
-    if (!loggedIn() || (!off && n === 0)) { bar.classList.remove('show'); document.body.classList.remove('tk-netbar'); return; }
+    if (!loggedIn() || (!off && n === 0)) { bar.classList.remove('show'); return; }
     $('tkNetTxt').textContent = off ? '📴 Offline' + (n ? ' · ' + n + ' transaksi menunggu dikirim' : ' · data tersimpan di HP ini') : '⏳ ' + n + ' transaksi menunggu dikirim';
     bar.querySelector('button').style.display = off || !n ? 'none' : '';
-    bar.classList.add('show'); document.body.classList.add('tk-netbar');
+    bar.classList.add('show');
   }
   window.addEventListener('online', function () { updBar(); try { processSyncQueue(); } catch (e) {} putChip(); });
   window.addEventListener('offline', function () { updBar(); putChip(); });
