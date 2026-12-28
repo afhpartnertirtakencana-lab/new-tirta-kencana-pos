@@ -13,6 +13,9 @@
       }
       var hidden = false;
       function hideOnce() { if (hidden) return; hidden = true; hidePwaSplash(); }
+      // [v167] Splash tidak perlu menunggu video habis kalau aplikasi sudah siap: tutup setelah minimal 1,5 dtk sejak dibuka.
+      var _t0 = Date.now();
+      window._tkAppReady = function () { var w = Math.max(0, 1500 - (Date.now() - _t0)); setTimeout(hideOnce, w); };
       var vid = document.querySelector('#pwaSplash video');
       if (vid) {
         vid.addEventListener('ended', hideOnce);
@@ -1558,6 +1561,7 @@
     }
 
     async function showMainApp() {
+      try { tkSkelShow(); } catch (e) {} // [v166] kerangka halaman (skeleton) selama data pertama dimuat
       document.getElementById('loginPage').classList.add('hidden'); document.getElementById('mainApp').classList.remove('hidden');
       document.getElementById('displayName').textContent = currentUser.name; document.getElementById('displayRole').textContent = currentUser.role.toUpperCase(); try { const lm = document.getElementById('btnLapMail'); if (lm) lm.style.display = currentUser.role === 'admin' ? '' : 'none'; } catch(e) {}
       document.getElementById('userAvatar').textContent = currentUser.name.charAt(0).toUpperCase();
@@ -1580,13 +1584,15 @@
       if (_effectiveLogo) { _logoUrl = _effectiveLogo; document.getElementById('logoImg').src = _effectiveLogo; }
       initDarkMode(); loadNotifications(); renderMenuTabs(); renderBottomNav();
       updateSyncBadge(); processSyncQueue(); // [NEW] tampilkan status & coba proses antrian sync yang tertunda
+      // [v167] Tampilkan halaman PERTAMA langsung dari data lokal (instan), baru sinkron di latar belakang - sebelumnya menunggu semua sinkron selesai dulu.
+      navigateTo('dashboard'); try { if (window._tkAppReady) window._tkAppReady(); } catch (e) {}
       // Sync sekali saat login
       try { await syncFromGAS(); } catch(e) {}
       try { await syncSetoranHistoryFromGAS(); } catch(e) {} // [NEW] pastikan riwayat setoran juga dari Google Sheets saat login/refresh
       startAutoSync(); // argumen lama dihapus - fungsi ini sudah tidak menerima parameter, sync tiap AUTO_SYNC_INTERVAL (5 menit)
       initPullToRefresh(); // Aktifkan pull-to-refresh
       startAutoRolloverScheduler(); // [NEW] Rollover stok otomatis tiap pukul 00:00
-      navigateTo('dashboard');
+      // (navigateTo('dashboard') sudah dijalankan di atas; syncFromGAS() menyegarkan halaman aktif sendiri setelah selesai)
     }
 
     // [NEW] Sistem Notifikasi Aktivitas (transaksi jual baru, input barang baru, dll)
@@ -12388,16 +12394,16 @@ async function tkDiagSpeed() {
   'use strict';
   var KEY = 'tirtaNavStyle';
   var OPTS = [
-    ['spot', 'Bawaan (Spotlight)', 'fa-lightbulb'], ['pill', 'Liquid pill', 'fa-capsules'],
+    ['curve', 'Clipped curve (bawaan)', 'fa-water'], ['spot', 'Spotlight', 'fa-lightbulb'], ['pill', 'Liquid pill', 'fa-capsules'],
     ['jump', 'Jumping icon', 'fa-circle-up'], ['centre', 'Centre button', 'fa-circle-dot'],
-    ['island', 'Glowing island', 'fa-sun'], ['curve', 'Clipped curve', 'fa-water'],
+    ['island', 'Glowing island', 'fa-sun'],
     ['dot', 'Minimal dot', 'fa-ellipsis'], ['capsule', 'Expanding capsule', 'fa-pills'],
     ['dock', 'Dock zoom', 'fa-magnifying-glass-plus'], ['frost', 'Frosted glass', 'fa-snowflake']
   ];
   function valid(k) { return OPTS.some(function (o) { return o[0] === k; }); }
-  function get() { var v = 'spot'; try { v = localStorage.getItem(KEY) || 'spot'; } catch (e) {} return valid(v) ? v : 'spot'; }
+  function get() { var v = 'curve'; try { v = localStorage.getItem(KEY) || 'curve'; } catch (e) {} return valid(v) ? v : 'curve'; }
   function apply(k) {
-    k = valid(k) ? k : 'spot';
+    k = valid(k) ? k : 'curve';
     var cl = document.body.classList;
     OPTS.forEach(function (o) { cl.remove('tkn-' + o[0]); });
     cl.add('tkn-' + k);
@@ -12415,7 +12421,7 @@ async function tkDiagSpeed() {
     return '<div id="tkNavBox"><div class="section-title">📱 Model menu bawah (perangkat ini)</div><div class="form-group">'
       + '<div class="tkn-grid">' + OPTS.map(function (o) {
         return '<button type="button" class="tkn-opt' + (o[0] === cur ? ' on' : '') + '" data-k="' + o[0] + '" onclick="tkSetNavStyle(\'' + o[0] + '\')"><i class="fas ' + o[2] + '"></i><span>' + o[1] + '</span><i class="fas fa-check tkn-ck"></i></button>';
-      }).join('') + '</div><small style="opacity:.75;display:block;margin-top:6px">Berlaku langsung. Menu bawah tampil di HP / layar kecil.</small></div></div>';
+      }).join('') + '</div><button type="button" id="tkMorphBtn" class="tkm-row' + (document.body.classList.contains('tk-morph') ? ' on' : '') + '" onclick="tkToggleNavMorph()"><span>✨ Morph label (tulisan menu aktif muncul mulus)</span><b class="tkm-sw"></b></button><small style="opacity:.75;display:block;margin-top:6px">Berlaku langsung. Menu bawah tampil di HP / layar kecil.</small></div></div>';
   }
   function inject() {
     try {
@@ -12539,4 +12545,45 @@ async function tkDiagSpeed() {
   // tombol panah di kepala sidebar: sekarang bolak-balik (lebar <-> jalur ikon), bukan menyembunyikan total
   function fixHide() { var b = document.querySelector('.side-hide'); if (!b) return; b.setAttribute('onclick', 'toggleSidebar()'); b.title = 'Ciutkan / lebarkan menu'; }
   fixHide(); document.addEventListener('DOMContentLoaded', fixHide);
+})();
+
+
+// [v165] Pilihan "Morph label" untuk menu bawah HP (default mati; diatur di Pengaturan). Hanya tulisan menu aktif yang beranimasi singkat.
+(function () {
+  'use strict';
+  var K = 'tirtaNavMorph';
+  function on() { try { return localStorage.getItem(K) === '1'; } catch (e) { return false; } }
+  function apply() { document.body.classList.toggle('tk-morph', on()); }
+  window.tkToggleNavMorph = function () {
+    var v = !on(); try { localStorage.setItem(K, v ? '1' : '0'); } catch (e) {}
+    apply(); var b = document.getElementById('tkMorphBtn'); if (b) b.classList.toggle('on', v);
+  };
+  if (document.body) apply(); else document.addEventListener('DOMContentLoaded', apply);
+})();
+
+
+// [v166] Splash -> Skeleton handoff: setelah login/buka app, area isi langsung diisi kerangka halaman berkilau
+// (bukan layar kosong) sampai halaman pertama selesai dimuat, lalu isi asli muncul memudar halus.
+function tkSkelShow() {
+  var ca = document.getElementById('contentArea');
+  if (!ca || ca.children.length > 0 || ca.textContent.trim()) return; // sudah ada isi (mis. buka kunci) -> tidak perlu
+  var sb = function (h, f) { return '<div class="tks-b" style="height:' + h + 'px' + (f ? ';flex:' + f : '') + '"></div>'; };
+  ca.innerHTML = '<div class="tks" aria-hidden="true">'
+    + sb(120) + '<div class="tks-row">' + sb(70, 1) + sb(70, 1) + '</div><div class="tks-row">' + sb(70, 1) + sb(70, 1) + '</div>'
+    + sb(18) + sb(54) + sb(54) + sb(54) + '</div>';
+  ca.setAttribute('data-skel', '1');
+}
+(function () {
+  'use strict';
+  var _rc = window.renderContent;
+  if (typeof _rc !== 'function') return;
+  var w = function () {
+    var ca = document.getElementById('contentArea'), had = ca && ca.getAttribute('data-skel') === '1';
+    if (had) ca.removeAttribute('data-skel');
+    var r = _rc.apply(this, arguments);
+    if (had && ca) { ca.classList.add('tks-in'); setTimeout(function () { ca.classList.remove('tks-in'); }, 400); }
+    return r;
+  };
+  try { renderContent = w; } catch (e) {}
+  window.renderContent = w;
 })();
