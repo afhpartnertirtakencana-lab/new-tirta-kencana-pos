@@ -29,7 +29,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Tirta Kencana">
   <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="css/style.css?v=20270102a">
+  <link rel="stylesheet" href="css/style.css?v=20270102c">
   <style>
     /* [PERF] Optimasi scroll untuk HP RAM kecil.
        - overscroll-behavior-y:contain menahan efek "rubber-band" pantulan browser
@@ -462,9 +462,11 @@
     <div class="nav-bar">
       <div class="user-info"><div class="avatar" id="userAvatar">A</div><div><div style="font-size:0.75rem;font-weight:600;" id="displayName">Admin</div><span class="role-tag" id="displayRole">ADMIN</span></div><button class="btn-refresh" onclick="navigateTo('dashboard')" title="Ke Dashboard" style="margin-left:6px"><i class="fas fa-chart-pie"></i></button></div>
       <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+        <div id="tkHiddenTop" style="display:none !important" aria-hidden="true"><!-- [v180] Pasang, WA, Laporan disembunyikan dari menu atas -->
         <button class="btn-install" id="installBtn" onclick="installApp()" title="Install App">📲</button>
         <button class="btn-refresh" onclick="openWhatsAppApp()" title="Chat WhatsApp" style="color:#25D366"><i class="fab fa-whatsapp"></i></button>
         <button class="btn-refresh" id="btnLapMail" onclick="laporanEmailDash()" title="Kirim Laporan ke Email" style="display:none;color:#0078D4"><i class="fas fa-envelope-open-text"></i></button>
+        </div>
         <button class="btn-darkmode" onclick="toggleDarkMode()" title="Dark Mode">🌙</button>
         <button class="btn-refresh" id="btnTxtSize" onclick="tkCycleTextSize()" title="Ukuran tulisan" style="font-weight:800;font-size:.85rem;letter-spacing:-.5px">Aa</button>
         <button class="btn-refresh" onclick="showNotifications()" title="Notifikasi" style="position:relative">🔔<span id="notifBadge" class="notif-badge" style="display:none">0</span></button>
@@ -482,7 +484,7 @@
       <button type="button" class="menu-tabs-arrow menu-tabs-arrow-right" onclick="document.getElementById('menuTabs').scrollBy({left:140,behavior:'smooth'})" aria-label="Geser ke kanan"><i class="fas fa-chevron-right"></i></button>
     </div>
     <div class="content-area" id="contentArea"></div>
-    <div class="bottom-bar">Terima kasih sudah berbelanja · Tirta Kencana · v178</div>
+    <div class="bottom-bar">Terima kasih sudah berbelanja · Tirta Kencana · v180</div>
   </div>
 
   <!-- [FIX] Dipindah jadi sibling #mainApp (bukan di dalamnya) - sama seperti
@@ -553,6 +555,6 @@
     });
   })();
   </script>
-  <script src="js/app.js?v=20270102a" defer></script>
+  <script src="js/app.js?v=20270102c" defer></script>
 </body>
 </html>
