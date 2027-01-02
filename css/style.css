@@ -3329,3 +3329,10 @@ body.light-mode.tkt-c .swal2-popup.swal2-toast:not(.etx-popup):not(.clay-popup):
 @media (min-width:900px) and (max-width:1399px){
   body.tx-sp[data-page="transaksi"] .tx-table thead th:nth-child(6), body.tx-sp[data-page="transaksi"] .tx-table tbody td:nth-child(6):not([colspan]){display:none}
 }
+
+/* [v180] Tombol Pasang, WA, Laporan dihilangkan dari menu atas */
+html body .menu-row .nav-bar button[onclick^="installApp"],
+html body .menu-row .nav-bar button[onclick^="openWhatsAppApp"],
+html body .menu-row .nav-bar button[onclick^="laporanEmailDash"],
+html body .menu-row .nav-bar #installBtn,
+html body .menu-row .nav-bar #btnLapMail { display:none !important; }
