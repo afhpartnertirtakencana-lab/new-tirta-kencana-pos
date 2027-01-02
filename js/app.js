@@ -1393,7 +1393,21 @@
     /* [v145] updateSyncCountdown dihapus (tidak terpakai) */
 
     // [FIX] syncFromGAS dengan error handling lebih baik
+    // [v178] Status transaksi yang baru diubah (mis. Belum Transfer -> COD) jangan tertimpa data lama dari server saat sync
+    const _stOv = {};
+    function _stMark(id, st) { _stOv[id] = { st: st, t: Date.now() }; }
+    function _applyStOv(t0) {
+      const q = (typeof _syncQueue !== 'undefined' && Array.isArray(_syncQueue)) ? _syncQueue : [];
+      const pend = {};
+      q.forEach(x => { if (x && x.fn === 'updateStatus' && x.args && x.args[0]) pend[x.args[0]] = x.args[1]; });
+      allTrxList.forEach(t => {
+        if (pend[t.id] !== undefined) { if (t.status !== pend[t.id]) t.status = pend[t.id]; return; }
+        const o = _stOv[t.id];
+        if (o && t.status !== o.st && o.t > t0 - 20000) t.status = o.st;
+      });
+    }
     async function syncFromGAS() {
+      const _syncT0 = Date.now();
       const el = document.getElementById('syncStatus');
       if (el) el.textContent = '🔄 Sync...';
       _syncCountdown = 30;
@@ -1436,6 +1450,7 @@
             if (existing && Array.isArray(existing.items) && existing.items.length > 0) return { ...t, items: existing.items };
             return t;
           }), allTrxList, ['saveTrx', 'upsertTrx']);
+          try { _applyStOv(_syncT0); } catch (e) {}
           allTrxList.sort((a, b) => (b.tgl || '').localeCompare(a.tgl || '') || (b.id || '').localeCompare(a.id || ''));
         }
         if (set && typeof set === 'object') {
@@ -1551,7 +1566,13 @@
       if (el) el.textContent = 'Manual';
     }
 
+    let _loginBusy = false;
     async function doLogin() {
+      if (_loginBusy) return; // [v178] cegah login ganda (tap + Enter) yang membuat app balik ke Dashboard beberapa detik kemudian
+      _loginBusy = true; setTimeout(function () { _loginBusy = false; }, 15000);
+      try { return await _doLoginInner(); } finally { _loginBusy = false; }
+    }
+    async function _doLoginInner() {
       const u = document.getElementById('loginUser').value.trim(),
             p = document.getElementById('loginPass').value.trim();
       if (!u || !p) return Swal.fire('Error','Isi username & password','error');
@@ -1615,6 +1636,7 @@
     }
 
     async function showMainApp() {
+      const _wasShown = !document.getElementById('mainApp').classList.contains('hidden'); // [v178] sudah tampil = panggilan ganda; jangan paksa balik ke Dashboard
       try { tkSkelShow(); } catch (e) {} // [v166] kerangka halaman (skeleton) selama data pertama dimuat
       document.getElementById('loginPage').classList.add('hidden'); document.getElementById('mainApp').classList.remove('hidden');
       document.getElementById('displayName').textContent = currentUser.name; document.getElementById('displayRole').textContent = currentUser.role.toUpperCase(); try { const lm = document.getElementById('btnLapMail'); if (lm) lm.style.display = currentUser.role === 'admin' ? '' : 'none'; } catch(e) {}
@@ -1639,7 +1661,7 @@
       initDarkMode(); loadNotifications(); renderMenuTabs(); renderBottomNav();
       updateSyncBadge(); processSyncQueue(); // [NEW] tampilkan status & coba proses antrian sync yang tertunda
       // [v167] Tampilkan halaman PERTAMA langsung dari data lokal (instan), baru sinkron di latar belakang - sebelumnya menunggu semua sinkron selesai dulu.
-      navigateTo('dashboard'); try { if (window._tkAppReady) window._tkAppReady(); } catch (e) {}
+      if (!_wasShown) navigateTo('dashboard'); try { if (window._tkAppReady) window._tkAppReady(); } catch (e) {}
       // Sync sekali saat login
       try { await syncFromGAS(); } catch(e) {}
       try { await syncSetoranHistoryFromGAS(); } catch(e) {} // [NEW] pastikan riwayat setoran juga dari Google Sheets saat login/refresh
@@ -4199,7 +4221,7 @@
     async function updateTrxStatus(id, newStatus) {
       const trx = allTrxList.find(t => t.id === id);
       if (trx) {
-        trx.status = newStatus;
+        trx.status = newStatus; _stMark(id, newStatus);
         saveLocalData();
         enqueueSync('updateStatus', [id, newStatus], 'Update status ' + id);
         Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, icon: 'success', title: 'Status diperbarui' });
@@ -5179,7 +5201,7 @@
         if (!r.isConfirmed || !r.value) return;
         const statusBaru = r.value;
         const idx = allTrxList.findIndex(t=>t.id===id);
-        if(idx>=0) { allTrxList[idx].status=statusBaru; saveLocalData(); }
+        if(idx>=0) { allTrxList[idx].status=statusBaru; _stMark(id, statusBaru); saveLocalData(); }
         enqueueSync('updateStatus', [id,statusBaru], 'Tandai Lunas ' + id);
         Swal.fire({toast:true,position:'top-end',showConfirmButton:false,timer:1500,icon:'success',title:'Status diubah ke '+(statusBaru==='cod'?'COD':statusBaru==='qris'?'QRIS':'Transfer')});
         loadPiutang();
@@ -12616,7 +12638,7 @@ async function tkDiagSpeed() {
     var full = Math.max(r.width, el.scrollWidth + 4);
     void el.offsetWidth;
     el.classList.add('on'); el.style.width = full + 'px';
-    clearTimeout(hideT); hideT = setTimeout(hide, 2500);
+    clearTimeout(hideT); if (_touchTip) hideT = setTimeout(hide, 2500); // [v177] mouse: label tetap selama kursor di ikon
   }
   function hide() { if (!tip) return; tip.classList.remove('on'); tip.style.width = tip.style.getPropertyValue('--w0') || ''; setTimeout(function () { if (tip && !tip.classList.contains('on')) tip.style.opacity = '0'; }, 180); }
   document.addEventListener('mouseover', function (e) { var t = e.target.closest && e.target.closest('.menu-tabs-wrap .menu-tabs .tab'); if (t) show(t); }, true);
