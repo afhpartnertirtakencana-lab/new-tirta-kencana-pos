@@ -3336,3 +3336,9 @@ html body .menu-row .nav-bar button[onclick^="openWhatsAppApp"],
 html body .menu-row .nav-bar button[onclick^="laporanEmailDash"],
 html body .menu-row .nav-bar #installBtn,
 html body .menu-row .nav-bar #btnLapMail { display:none !important; }
+
+/* [v181] Kontras tinggi (gelap): ikon header satu bar, tanpa kotak masing-masing, dipisah garis tipis */
+body.tk-hc:not(.light-mode) .menu-row .nav-bar button,
+body.tk-hc:not(.light-mode) .menu-row .nav-bar #syncStatus { background:transparent !important; background-image:none !important; border:0 !important; box-shadow:none !important; border-radius:0 !important; }
+body.tk-hc:not(.light-mode) .menu-row .nav-bar button + button { border-left:1px solid #555 !important; }
+body.tk-hc:not(.light-mode) .menu-row .nav-bar { background:#111 !important; border:2px solid #ffe600 !important; border-radius:20px !important; padding:6px 2px !important; }
